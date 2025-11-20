@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Face Attendance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    .fade-in { animation: fadeIn 0.5s; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .pulse { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+    /* ensure video doesn't block clicks on controls */
+    video { pointer-events: auto; }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+  <nav class="bg-white shadow-lg p-4 flex justify-between items-center">
+    <h1 class="text-2xl font-bold text-indigo-600">Face Attendance System</h1>
+    <button onclick="openAdmin()" class="bg-indigo-600 text-white px-5 py-2 rounded-full hover:bg-indigo-700 transition transform hover:scale-105">
+      Admin
+    </button>
+  </nav>
+
+  <div class="container mx-auto p-6 max-w-4xl">
+    <div class="bg-white rounded-2xl shadow-xl p-8 text-center fade-in">
+      <video id="video" width="640" height="480" autoplay class="mx-auto rounded-xl shadow-md"></video>
+      <canvas id="canvas" width="640" height="480" class="hidden"></canvas>
+
+      <div class="mt-6 space-x-4">
+        <!-- give button an id so script can enable/disable it -->
+        <button id="startBtn"
+                onclick="startRecognition()"
+                class="bg-green-500 text-white px-6 py-3 rounded-full text-lg font-semibold hover:bg-green-600 transition"
+                aria-pressed="false">
+          Start Face Recognition
+        </button>
+
+        <button id="manualBtn"
+                onclick="manualAttendance()"
+                class="bg-orange-500 text-white px-6 py-3 rounded-full text-lg font-semibold hover:bg-orange-600 transition">
+          Manual Attendance
+        </button>
+      </div>
+
+      <div id="result" class="mt-8 p-6 bg-gray-50 rounded-xl text-left hidden fade-in">
+        <h2 id="msg" class="text-xl font-bold"></h2>
+        <p id="details" class="text-gray-700"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Enroll Modal -->
+  <div id="enrollModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl p-8 w-full max-w-2xl shadow-2xl fade-in">
+      <h2 class="text-2xl font-bold mb-4">Enroll New Student</h2>
+      <input type="password" id="adminPassEnroll" placeholder="Admin Password" class="w-full p-3 border rounded-lg mb-4"/>
+      <input type="text" id="name" placeholder="Full Name" class="w-full p-3 border rounded-lg mb-4"/>
+      <input type="text" id="roll" placeholder="Roll Number (23L-7922)" class="w-full p-3 border rounded-lg mb-4"/>
+      <select id="degree" class="w-full p-3 border rounded-lg mb-4"><option>Loading...</option></select>
+      <select id="section" class="w-full p-3 border rounded-lg mb-4"><option>Loading...</option></select>
+      <div class="grid grid-cols-2 gap-4 mb-4" id="photoPreview"></div>
+      <button onclick="capturePhoto()" class="bg-blue-500 text-white px-4 py-2 rounded-lg">Capture Photo</button>
+      <button onclick="submitEnrollment()" class="bg-green-500 text-white px-6 py-3 rounded-full float-right">Enroll</button>
+      <button onclick="closeEnroll()" class="bg-red-500 text-white px-4 py-2 rounded-lg float-right mr-2">Cancel</button>
+    </div>
+  </div>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>

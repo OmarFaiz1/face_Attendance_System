@@ -1,0 +1,3 @@
+degree,section,course_name,start_time,end_time,days
+BBA,A,AF,20:30,21:00,"Mon,Wed"
+BBA,A,OOP,21:00,21:10,"Mon,Wed"

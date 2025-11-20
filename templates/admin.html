@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    .fade-in { animation: fadeIn 0.5s; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-50 to-blue-100 min-h-screen">
+  <nav class="bg-white shadow-lg p-4 flex justify-between items-center">
+    <h1 class="text-2xl font-bold text-indigo-600">Admin Panel</h1>
+    <a href="/" class="bg-indigo-600 text-white px-5 py-2 rounded-full hover:bg-indigo-700 transition transform hover:scale-105">
+      Back to Home
+    </a>
+  </nav>
+
+  <div class="container mx-auto p-6 max-w-6xl">
+    <!-- Password Login -->
+    <div id="loginPanel" class="bg-white rounded-2xl shadow-xl p-8 text-center fade-in">
+      <h2 class="text-xl font-bold mb-4">Enter Admin Password</h2>
+      <input type="password" id="adminPass" class="w-64 p-3 border rounded-lg mb-4" placeholder="Password">
+      <button onclick="loginAdmin()" class="bg-green-500 text-white px-6 py-3 rounded-full hover:bg-green-600 transition">
+        Login
+      </button>
+    </div>
+
+    <!-- Main Admin Panel -->
+    <div id="adminContent" class="hidden space-y-8">
+      <!-- Degrees -->
+      <div class="bg-white rounded-2xl shadow-xl p-6 fade-in">
+        <h2 class="text-xl font-bold mb-4">Manage Degrees</h2>
+        <div class="flex space-x-4 mb-4">
+          <input type="text" id="degreeName" class="flex-1 p-3 border rounded-lg" placeholder="Degree Name (e.g., BSIT)">
+          <button onclick="addDegree()" class="bg-blue-500 text-white px-4 py-2 rounded-lg">Add</button>
+        </div>
+        <div id="degreesList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- Sections -->
+      <div class="bg-white rounded-2xl shadow-xl p-6 fade-in">
+        <h2 class="text-xl font-bold mb-4">Manage Sections</h2>
+        <div class="flex space-x-4 mb-4">
+          <input type="text" id="sectionName" class="flex-1 p-3 border rounded-lg" placeholder="Section Name (e.g., A)">
+          <button onclick="addSection()" class="bg-blue-500 text-white px-4 py-2 rounded-lg">Add</button>
+        </div>
+        <div id="sectionsList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- Courses Management -->
+      <div class="bg-white rounded-2xl shadow-xl p-6 fade-in">
+        <h2 class="text-xl font-bold mb-4">Manage Courses</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <select id="courseDegree" class="p-3 border rounded-lg"><option>Select Degree</option></select>
+          <select id="courseSection" class="p-3 border rounded-lg"><option>Select Section</option></select>
+          <input type="text" id="courseName" class="p-3 border rounded-lg" placeholder="Course Name (e.g., CN)">
+          <input type="time" id="startTime" class="p-3 border rounded-lg">
+          <input type="time" id="endTime" class="p-3 border rounded-lg">
+        </div>
+
+        <div class="mb-4">
+          <p class="font-medium mb-2">Lecture Days:</p>
+          <div class="space-x-4">
+            <label><input type="checkbox" value="Mon" class="dayCheck"> Mon</label>
+            <label><input type="checkbox" value="Tue" class="dayCheck"> Tue</label>
+            <label><input type="checkbox" value="Wed" class="dayCheck"> Wed</label>
+            <label><input type="checkbox" value="Thu" class="dayCheck"> Thu</label>
+            <label><input type="checkbox" value="Fri" class="dayCheck"> Fri</label>
+            <label><input type="checkbox" value="Sat" class="dayCheck"> Sat</label>
+          </div>
+        </div>
+
+        <button onclick="addCourse()" class="bg-green-500 text-white px-6 py-2 rounded-lg">Add Course</button>
+        <div id="coursesList" class="mt-6 space-y-4"></div>
+      </div>
+
+      <!-- View All Courses (New Section) -->
+      <div class="bg-white rounded-2xl shadow-xl p-6 fade-in">
+        <h2 class="text-xl font-bold mb-4">View All Courses by Degree and Section</h2>
+        <div id="coursesTree" class="space-y-4"></div>
+      </div>
+
+      <!-- Students -->
+      <div class="bg-white rounded-2xl shadow-xl p-6 fade-in">
+        <h2 class="text-xl font-bold mb-4">Enrolled Students</h2>
+        <div id="studentsList" class="space-y-4"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function askAdminPassword() {
+      const { value: pass } = await Swal.fire({
+        title: 'Admin Password',
+        input: 'password',
+        inputPlaceholder: 'Enter password',
+        showCancelButton: true,
+        inputValidator: (v) => !v && 'Password required'
+      });
+      return pass || null;
+    }
+
+    async function loginAdmin() {
+      const pass = document.getElementById('adminPass').value;
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass })
+      }).then(r => r.json());
+
+      if (res.success) {
+        document.getElementById('loginPanel').classList.add('hidden');
+        document.getElementById('adminContent').classList.remove('hidden');
+        loadAll();
+      } else {
+        Swal.fire('Error', 'Invalid password', 'error');
+      }
+    }
+
+    async function loadAll() {
+      await loadDegrees();
+      await loadSections();
+      await loadStudents();
+      await loadCoursesTree();  // New: Load the courses tree
+    }
+
+    // ==================== DEGREES ====================
+    async function loadDegrees() {
+      const res = await fetch('/api/admin/degrees').then(r => r.json());
+      const list = document.getElementById('degreesList');
+      list.innerHTML = '';
+      res.degrees.forEach(d => {
+        const card = document.createElement('div');
+        card.className = 'p-4 border rounded-lg flex justify-between items-center';
+        card.innerHTML = `
+          <span class="font-medium">${d}</span>
+          <div>
+            <button onclick="editDegree('${d}')" class="text-blue-600 mr-2 hover:underline">Edit</button>
+            <button onclick="deleteDegree('${d}')" class="text-red-600 hover:underline">Delete</button>
+          </div>`;
+        list.appendChild(card);
+      });
+      document.getElementById('courseDegree').innerHTML = '<option>Select Degree</option>' + 
+        res.degrees.map(d => `<option>${d}</option>`).join('');
+    }
+
+    async function addDegree() {
+      const name = document.getElementById('degreeName').value.trim();
+      if (!name) return Swal.fire('Error', 'Enter degree name', 'error');
+      const pass = await askAdminPassword();
+      if (!pass) return;
+      const res = await fetch('/api/admin/degrees', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass, name })
+      }).then(r => r.json());
+      Swal.fire(res.success ? 'Success' : 'Error', res.message, res.success ? 'success' : 'error');
+      if (res.success) { document.getElementById('degreeName').value = ''; loadDegrees(); loadCoursesTree(); }
+    }
+
+    async function editDegree(oldName) {
+      const { value: newName } = await Swal.fire({
+        title: 'Edit Degree', input: 'text', inputValue: oldName, showCancelButton: true
+      });
+      if (!newName || newName === oldName) return;
+      const pass = await askAdminPassword();
+      if (!pass) return;
+      const res = await fetch('/api/admin/degrees', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass, old_name: oldName, new_name: newName })
+      }).then(r => r.json());
+      Swal.fire(res.success ? 'Success' : 'Error', res.message, res.success ? 'success' : 'error');
+      if (res.success) loadAll();
+    }
+
+    async function deleteDegree(name) {
+      const { isConfirmed } = await Swal.fire({ title: 'Delete Degree?', text: name, icon: 'warning', showCancelButton: true });
+      if (!isConfirmed) return;
+      const pass = await askAdminPassword();
+      if (!pass) return;
+      const res = await fetch('/api/admin/degrees', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass, name })
+      }).then(r => r.json());
+      Swal.fire(res.success ? 'Success' : 'Error', res.message, res.success ? 'success' : 'error');
+      if (res.success) loadAll();
+    }
+
+    // ==================== SECTIONS ====================
+    async function loadSections() {
+      const res = await fetch('/api/admin/sections').then(r => r.json());
+      const list = document.getElementById('sectionsList');
+      list.innerHTML = '';
+      res.sections.forEach(s => {
+        const card = document.createElement('div');
+        card.className = 'p-4 border rounded-lg flex justify-between items-center';
+        card.innerHTML = `
+          <span class="font-medium">${s}</span>
+          <div>
+            <button onclick="editSection('${s}')" class="text-blue-600 mr-2 hover:underline">Edit</button>
+            <button onclick="deleteSection('${s}')" class="text-red-600 hover:underline">Delete</button>
+          </div>`;
+        list.appendChild(card);
+      });
+      document.getElementById('courseSection').innerHTML = '<option>Select Section</option>' + 
+        res.sections.map(s => `<option>${s}</option>`).join('');
+    }
+
+    async function addSection() {
+      const name = document.getElementById('sectionName').value.trim();
+      if (!name) return Swal.fire('Error', 'Enter section name', 'error');
+      const pass = await askAdminPassword();
+      if (!pass) return;
+      const res = await fetch('/api/admin/sections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass, name })
+      }).then(r => r.json());
+      Swal.fire(res.success ? 'Success' : 'Error', res.message, res.success ? 'success' : 'error');
+      if (res.success) { document.getElementById('sectionName').value = ''; loadSections(); loadCoursesTree(); }
+    }
+
+    async function editSection(oldName) {
+      const { value: newName } = await Swal.fire({
+        title: 'Edit Section', input: 'text', inputValue: oldName, showCancelButton: true
+      });
+      if (!newName || newName === oldName) return;
+      const pass = await askAdminPassword();
+      if (!pass) return;
+      const res = await fetch('/api/admin/sections', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass, old_name: oldName, new_name: newName })
+      }).then(r => r.json());
+      Swal.fire(res.success ? 'Success' : 'Error', res.message, res.success ? 'success' : 'error');
+      if (res.success) loadAll();
+    }
+
+    async function deleteSection(name) {
+      const { isConfirmed } = await Swal.fire({ title: 'Delete Section?', text: name, icon: 'warning', showCancelButton: true });
+      if (!isConfirmed) return;
+      const pass = await askAdminPassword();
+      if (!pass) return;
+      const res = await fetch('/api/admin/sections', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass, name })
+      }).then(r => r.json());
+      Swal.fire(res.success ? 'Success' : 'Error', res.message, res.success ? 'success' : 'error');
+      if (res.success) loadAll();
+    }
+
+    // ==================== COURSES ====================
+    async function loadCourses() {
+      const degree = document.getElementById('courseDegree').value;
+      const section = document.getElementById('courseSection').value;
+      if (!degree || !section || degree === 'Select Degree' || section === 'Select Section') {
+        document.getElementById('coursesList').innerHTML = '<p class="text-gray-500">Select degree and section</p>';
+        return;
+      }
+      const res = await fetch(`/api/admin/courses?degree=${degree}&section=${section}`).then(r => r.json());
+      const list = document.getElementById('coursesList');
+      list.innerHTML = '';
+      res.courses.forEach(c => {
+        const daysStr = (c.days ? c.days.split(',').join(', ') : 'No days');
+        const card = document.createElement('div');
+        card.className = 'p-4 border rounded-lg flex justify-between items-center';
+        card.innerHTML = `
+          <div>
+            <span class="font-medium">${c.course_name}</span>
+            <span class="text-sm text-gray-600"> (${c.start_time} - ${c.end_time})</span><br>
+            <span class="text-xs text-gray-500">Days: ${daysStr}</span>
+          </div>
+          <div>
+            <button onclick="editCourse('${degree}', '${section}', '${c.course_name}', '${c.days}', '${c.start_time}', '${c.end_time}')" 
+                    class="text-blue-600 mr-2 hover:underline">Edit</button>
+            <button onclick="deleteCourse('${degree}', '${section}', '${c.course_name}')" 
+                    class="text-red-600 hover:underline">Delete</button>
+          </div>`;
+        list.appendChild(card);
+      });
+    }
+
+    async function addCourse() {
+      const degree = document.getElementById('courseDegree').value;
+      const section = document.getElementById('courseSection').value;
+      const course_name = document.getElementById('courseName').value.trim();
+      const start_time = document.getElementById('startTime').value;
+      const end_time = document.getElementById('endTime').value;
+      const days = Array.from(document.querySelectorAll('.dayCheck:checked')).map(cb => cb.value);
+
+      if (!degree || !section || !course_name || !start_time || !end_time || days.length === 0) {
+        return Swal.fire('Error', 'Fill all fields and select at least one day', 'error');
+      }
+
+      const pass = await askAdminPassword();
+      if (!pass) return;
+
+      const res = await fetch('/api/admin/courses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass, degree, section, course_name, days, start_time, end_time })
+      }).then(r => r.json());
+
+      Swal.fire(res.success ? 'Success' : 'Error', res.message, res.success ? 'success' : 'error');
+      if (res.success) { clearCourseForm(); loadCourses(); loadCoursesTree(); }
+    }
+
+    function clearCourseForm() {
+      document.getElementById('courseName').value = '';
+      document.getElementById('startTime').value = '';
+      document.getElementById('endTime').value = '';
+      document.querySelectorAll('.dayCheck').forEach(cb => cb.checked = false);
+    }
+
+    async function editCourse(degree, section, old_course_name, days_str, old_start, old_end) {
+      const days = days_str ? days_str.split(',') : [];
+      const { value: form } = await Swal.fire({
+        title: 'Edit Course',
+        html: `
+          <input id="newName" class="swal2-input" value="${old_course_name}">
+          <input id="newStart" type="time" class="swal2-input" value="${old_start}">
+          <input id="newEnd" type="time" class="swal2-input" value="${old_end}">
+          <div class="text-left mt-3">
+            <p class="font-medium mb-1">Lecture Days:</p>
+            ${['Mon','Tue','Wed','Thu','Fri','Sat'].map(d => `
+              <label class="block"><input type="checkbox" class="editDayCheck" value="${d}" ${days.includes(d.trim()) ? 'checked' : ''}> ${d}</label>
+            `).join('')}
+          </div>
+        `,
+        showCancelButton: true,
+        preConfirm: () => ({
+          new_course_name: document.getElementById('newName').value,
+          days: Array.from(document.querySelectorAll('.editDayCheck:checked')).map(cb => cb.value),
+          start_time: document.getElementById('newStart').value,
+          end_time: document.getElementById('newEnd').value
+        })
+      });
+
+      if (!form || form.days.length === 0) return Swal.fire('Error', 'Select at least one day', 'error');
+
+      const pass = await askAdminPassword();
+      if (!pass) return;
+
+      const res = await fetch('/api/admin/courses', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          password: pass, degree, section, old_course_name,
+          new_course_name: form.new_course_name, days: form.days,
+          start_time: form.start_time, end_time: form.end_time
+        })
+      }).then(r => r.json());
+
+      Swal.fire(res.success ? 'Success' : 'Error', res.message, res.success ? 'success' : 'error');
+      if (res.success) { loadCourses(); loadCoursesTree(); }
+    }
+
+    async function deleteCourse(degree, section, course_name) {
+      const { isConfirmed } = await Swal.fire({ title: 'Delete Course?', text: course_name, icon: 'warning', showCancelButton: true });
+      if (!isConfirmed) return;
+      const pass = await askAdminPassword();
+      if (!pass) return;
+      const res = await fetch('/api/admin/courses', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass, degree, section, course_name })
+      }).then(r => r.json());
+      Swal.fire(res.success ? 'Success' : 'Error', res.message, res.success ? 'success' : 'error');
+      if (res.success) { loadCourses(); loadCoursesTree(); }
+    }
+
+    // ==================== NEW: COURSES TREE ====================
+    async function loadCoursesTree() {
+      const degreesRes = await fetch('/api/admin/degrees').then(r => r.json());
+      const sectionsRes = await fetch('/api/admin/sections').then(r => r.json());
+
+      const tree = document.getElementById('coursesTree');
+      tree.innerHTML = '';
+
+      for (const degree of degreesRes.degrees) {
+        const degreeDiv = document.createElement('div');
+        degreeDiv.className = 'border rounded-lg mb-4';
+        degreeDiv.innerHTML = `
+          <button class="w-full p-4 bg-indigo-100 text-left font-bold flex justify-between items-center">
+            ${degree}
+            <span class="text-gray-600">▼</span>
+          </button>
+          <div class="hidden p-4 space-y-2"></div>
+        `;
+
+        const degreeToggle = degreeDiv.querySelector('button');
+        const sectionsContainer = degreeDiv.querySelector('div');
+
+        degreeToggle.addEventListener('click', () => {
+          sectionsContainer.classList.toggle('hidden');
+          degreeToggle.querySelector('span').textContent = sectionsContainer.classList.contains('hidden') ? '▼' : '▲';
+        });
+
+        for (const section of sectionsRes.sections) {
+          const sectionDiv = document.createElement('div');
+          sectionDiv.className = 'border-t p-3';
+          sectionDiv.innerHTML = `
+            <button class="w-full text-left font-medium flex justify-between items-center">
+              Section ${section}
+              <span class="text-gray-500">▶</span>
+            </button>
+            <div class="hidden pl-4 space-y-1 mt-2"></div>
+          `;
+
+          const sectionToggle = sectionDiv.querySelector('button');
+          const coursesContainer = sectionDiv.querySelector('div');
+
+          sectionToggle.addEventListener('click', async () => {
+            if (coursesContainer.innerHTML === '') {
+              const res = await fetch(`/api/admin/courses?degree=${degree}&section=${section}`).then(r => r.json());
+              res.courses.forEach(c => {
+                const daysStr = c.days ? c.days.split(',').join(', ') : 'No days';
+                const courseCard = document.createElement('div');
+                courseCard.className = 'p-2 border rounded flex justify-between items-center text-sm';
+                courseCard.innerHTML = `
+                  <div>
+                    ${c.course_name} (${c.start_time} - ${c.end_time})<br>
+                    Days: ${daysStr}
+                  </div>
+                  <div>
+                    <button onclick="editCourse('${degree}', '${section}', '${c.course_name}', '${c.days}', '${c.start_time}', '${c.end_time}')" 
+                            class="text-blue-600 mr-2">Edit</button>
+                    <button onclick="deleteCourse('${degree}', '${section}', '${c.course_name}')" 
+                            class="text-red-600">Delete</button>
+                  </div>
+                `;
+                coursesContainer.appendChild(courseCard);
+              });
+              if (res.courses.length === 0) {
+                coursesContainer.innerHTML = '<p class="text-gray-500">No courses</p>';
+              }
+            }
+            coursesContainer.classList.toggle('hidden');
+            sectionToggle.querySelector('span').textContent = coursesContainer.classList.contains('hidden') ? '▶' : '▼';
+          });
+
+          sectionsContainer.appendChild(sectionDiv);
+        }
+
+        tree.appendChild(degreeDiv);
+      }
+    }
+
+    // ==================== STUDENTS ====================
+    async function loadStudents() {
+      const res = await fetch('/api/students').then(r => r.json());
+      const list = document.getElementById('studentsList');
+      list.innerHTML = '';
+      res.students.forEach(s => {
+        const card = document.createElement('div');
+        card.className = 'p-4 border rounded-lg flex justify-between items-center';
+        card.innerHTML = `
+          <span class="font-medium">${s.name} <span class="text-sm text-gray-600">(${s.roll_number}) - ${s.degree} ${s.section}</span></span>
+          <div>
+            <button onclick="editStudent('${s.roll_number}', '${s.name}', '${s.degree}', '${s.section}')" 
+                    class="text-blue-600 mr-3 hover:underline">Edit</button>
+            <button onclick="deleteStudent('${s.roll_number}')" 
+                    class="text-red-600 hover:underline">Delete</button>
+          </div>`;
+        list.appendChild(card);
+      });
+    }
+
+    async function editStudent(roll, name, degree, section) {
+      const { value: form } = await Swal.fire({
+        title: 'Edit Student',
+        html: `
+          <input id="name" class="swal2-input" placeholder="Name" value="${name}">
+          <input id="newRoll" class="swal2-input" placeholder="New Roll Number" value="${roll}">
+          <input id="degree" class="swal2-input" placeholder="Degree" value="${degree}">
+          <input id="section" class="swal2-input" placeholder="Section" value="${section}">
+        `,
+        showCancelButton: true,
+        preConfirm: () => ({
+          name: document.getElementById('name').value.trim(),
+          new_roll: document.getElementById('newRoll').value.trim(),
+          degree: document.getElementById('degree').value.trim().toUpperCase(),
+          section: document.getElementById('section').value.trim().toUpperCase()
+        })
+      });
+
+      if (!form || !form.name || !form.new_roll || !form.degree || !form.section) {
+        return Swal.fire('Error', 'All fields are required', 'error');
+      }
+
+      const pass = await askAdminPassword();
+      if (!pass) return;
+
+      const res = await fetch('/api/students', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass, roll, ...form })
+      }).then(r => r.json());
+
+      Swal.fire(res.success ? 'Success' : 'Error', res.message, res.success ? 'success' : 'error');
+      if (res.success) loadStudents();
+    }
+
+    async function deleteStudent(roll) {
+      const { isConfirmed } = await Swal.fire({ title: 'Delete Student?', text: roll, icon: 'warning', showCancelButton: true });
+      if (!isConfirmed) return;
+      const pass = await askAdminPassword();
+      if (!pass) return;
+      const res = await fetch('/api/students', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass, roll })
+      }).then(r => r.json());
+      Swal.fire(res.success ? 'Success' : 'Error', res.message, res.success ? 'success' : 'error');
+      if (res.success) loadStudents();
+    }
+
+    // Auto-load courses when degree/section changes
+    document.getElementById('courseDegree').addEventListener('change', loadCourses);
+    document.getElementById('courseSection').addEventListener('change', loadCourses);
+  </script>
+</body>
+</html>
